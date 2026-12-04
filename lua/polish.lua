@@ -6,6 +6,10 @@
 -- plugins/astrolsp.lua, where astrolsp gates them on server capabilities.
 require("config.toggles").setup()
 
+-- Publish this Neovim on its tmux pane for omp's Ctrl+G editor (see
+-- config.omp_editor and scripts/omp-editor).
+require("config.omp_editor").setup()
+
 require("markdown-table-mode").setup {
   filetype = {
     "*.md",
