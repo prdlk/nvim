@@ -146,6 +146,10 @@ return {
       },
     },
 
+    -- The global cwd follows the current buffer (autochdir, scope global):
+    -- its project root, else its own directory. The treemux sidebar follows
+    -- nvim's cwd (its watcher reads the pane's foreground process), so the
+    -- tree re-roots with it.
     rooter = {
       detector = {
         "lsp",
@@ -157,6 +161,11 @@ return {
           "Pipfile",
           "docs.json",
         },
+        -- no project: the buffer's own directory
+        function(bufnr)
+          local path = require("astrocore.rooter").bufpath(bufnr)
+          return path and vim.fs.dirname(path)
+        end,
       },
       ignore = {
         -- golangci_lint_ls roots at the nearest go.mod, not the repo
