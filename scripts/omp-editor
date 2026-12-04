@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# omp's $VISUAL (set by ~/.omp/agent/extensions/nvim-editor.ts): edit omp's
+# draft FILE in Neovim and exit 0 once it is done, so omp reads it back.
+# See ~/.config/nvim/lua/config/omp_editor.lua for how a Neovim is chosen and
+# when the draft counts as done.
+set -u
+
+file=$1
+marker="$file.nvim-wait"
+: >"$marker"
+trap 'rm -f "$marker"' EXIT
+
+# vimscript single-quoted string
+quote() { printf "'%s'" "${1//\'/\'\'}"; }
+
+# Open FILE in the Neovim at $1; fails if nothing answers there.
+open_in() {
+	[ -S "$1" ] || return 1
+	nvim --clean --server "$1" --remote-expr \
+		"luaeval('require(\"config.omp_editor\").open(_A[1], _A[2])', [$(quote "$file"), $(quote "$marker")])" \
+		>/dev/null 2>&1
+}
+
+# Wait until Neovim drops the marker, or its socket ($1) goes away.
+wait_done() {
+	while [ -e "$marker" ] && [ -S "$1" ]; do sleep 0.1; done
+}
+
+# omp inside a Neovim :terminal: that Neovim.
+if [ -n "${NVIM:-}" ] && open_in "$NVIM"; then
+	wait_done "$NVIM"
+	exit 0
+fi
+
+if [ -z "${TMUX:-}" ] || [ -z "${TMUX_PANE:-}" ]; then
+	exec nvim "$file"
+fi
+
+here=$TMUX_PANE
+win=$(tmux display-message -p -t "$here" '#{window_id}')
+
+# A Neovim of this tmux session: this window's first, then the rest.
+nvim_pane="" server=""
+while IFS=$'\t' read -r w p s; do
+	[ -n "$s" ] || continue
+	if [ "$w" = "$win" ]; then
+		nvim_pane=$p server=$s
+		break
+	fi
+	[ -n "$nvim_pane" ] || { nvim_pane=$p server=$s; }
+done < <(tmux list-panes -s -t "$here" -F $'#{window_id}\t#{pane_id}\t#{@nvim-server}')
+
+if [ -n "$server" ] && open_in "$server"; then
+	tmux select-window -t "$nvim_pane" \; select-pane -t "$nvim_pane"
+	wait_done "$server"
+else
+	# None running: a Neovim of its own in a pane right of omp's. It listens on
+	# a known socket, publishes it as @nvim-server and stays the session's
+	# Neovim if the draft is closed with :bd rather than :wq.
+	server="${XDG_RUNTIME_DIR:-/tmp}/omp-editor-nvim-$$.sock"
+	tmux split-window -h -t "$here" -c "$PWD" \
+		nvim --listen "$server" "$file" \
+		+"lua require('config.omp_editor').track($(quote "$marker"))"
+	for _ in $(seq 50); do
+		[ -S "$server" ] && break
+		sleep 0.1
+	done
+	wait_done "$server"
+fi
+
+tmux select-window -t "$here" \; select-pane -t "$here"
+exit 0
