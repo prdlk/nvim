@@ -50,7 +50,7 @@ lua/plugins/           plugin specs and AstroNvim overrides, one file per concer
 lua/config/            plain Lua modules used by the plugin specs
 lua/polish.lua         runs last; registers the <Leader>u toggles
 templates/mdx/         template.nvim snippets for MDX docs
-scripts/               mermaid-validator.mjs (node process used by config/mermaid.lua)
+scripts/               mermaid-validator.mjs (node process used by config/mermaid.lua), omp-editor (omp's $VISUAL)
 ```
 
 ## What's included
@@ -82,13 +82,22 @@ scripts/               mermaid-validator.mjs (node process used by config/mermai
 
 Keys come from `INCEPTION_API_KEY`, `OPENCODE_GO_API_KEY` and `OPENROUTER_API_KEY` in the environment (fish `conf.d/secrets.fish`). A provider whose key is unset is skipped. The order is re-probed at startup and on `InsertEnter`/`FocusGained` at most once a minute, so going offline switches to Ollama by the next insert. A switch is announced in a notification. Nothing auto-triggers in Python, outside file buffers, or inside the LeetCode work directory. `<C-a><C-s>` turns both off and on.
 
-**AI**: `<C-a><C-a>` opens Oh My Pi (`config/omp_term.lua`). Under tmux it is a pane right of nvim's, 25% of the window's width, and the bind reuses an omp pane before splitting a new one. It focuses one already in nvim's window, or moves one from another window of the session right of nvim, preferring one in nvim's cwd. Detection walks the process tree, so wrapped omp panes shown as `python3` count. Nvim never kills it. A new omp runs as `omp --continue`: it resumes the latest omp session of nvim's cwd, or starts a fresh one if the directory has none. The bind marks the pane with the tmux pane option `@treemux-keep-width`, so opening the treemux sidebar (10% of the window) takes its columns from nvim and leaves omp's width unchanged (the prdlk treemux fork's `scripts/toggle.sh` restores it after the sidebar's full-height split): tree 10%, nvim 65%, omp 25%. Closing the sidebar hands its columns back to nvim. In visual mode the bind also pastes `@path:first-last ` for the selected lines into omp's input (bracketed, so nothing is submitted) and focuses the pane, ready for the question; a fresh pane gets it once omp's TUI is up. The path is relative to omp's cwd when possible. A modified or unnamed buffer is snapshotted to a temp file first, so omp never reads stale disk content. Elsewhere `<C-a><C-a>` toggles a snacks terminal on the right, 25% wide, also running `omp --continue`; the visual send needs tmux.
+**AI**: `<C-a><C-a>` opens Oh My Pi (`config/omp_term.lua`). Under tmux it is a pane below nvim's, 30% of its height, and the bind reuses an omp pane before splitting a new one. It focuses one already in nvim's window, or moves one from another window of the session below nvim, preferring one in nvim's cwd. Detection walks the process tree, so wrapped omp panes shown as `python3` count. Nvim never kills it. A new omp runs as `omp --continue`: it resumes the latest omp session of nvim's cwd, or starts a fresh one if the directory has none. A new or joined pane takes 30% of nvim's height and is marked `@pane-fixed` in the same tmux command, so tmux's even-out hooks leave the split alone; the treemux sidebar (10% of the window) sits beside the nvim/omp column. In visual mode the bind also pastes `@path:first-last ` for the selected lines into omp's input (bracketed, so nothing is submitted) and focuses the pane, ready for the question; a fresh pane gets it once omp's TUI is up. The path is relative to omp's cwd when possible. A modified or unnamed buffer is snapshotted to a temp file first, so omp never reads stale disk content. Elsewhere `<C-a><C-a>` toggles a snacks terminal at the bottom, 30% of the editor tall, also running `omp --continue`; the visual send needs tmux.
 
 **Live context** ([omp.nvim](https://github.com/rauls-kjarners/omp.nvim), `plugins/omp.lua`): every omp running in nvim's cwd follows the active file. Nvim sends `path:line`, or `path:first-last` for a visual selection, on buffer switches and cursor moves. It goes over the unix socket each omp opens in `$XDG_RUNTIME_DIR/omp-nvim-sockets`, matched by cwd. omp shows it above its input and attaches it to each prompt as a hidden note, so "this function" needs no path. It needs the omp half, installed with `omp plugin install omp.nvim`; an omp started before the install picks it up only after a restart.
 
-**omp-continue**: the fish function `omp-continue` (chezmoi: `dot_config/fish/functions/omp-continue.fish`) runs `nvim +OmpContinue`. It is the pick-up-where-you-left-off layout. nvim restores this worktree/branch session as on any start. `:OmpContinue` (`config/omp_term.lua`) then opens omp right of nvim exactly as `<C-a><C-a>` does (reusing a running omp pane, else resuming the directory's latest session). It also opens the treemux file tree on the left (`config/treemux.lua`). Focus ends in omp: treemux's toggle runs in the background and selects nvim when it finishes, so `config.treemux.open` appends the select of the omp pane to that same command. Outside tmux, the function starts a new tmux session for the layout.
+**omp's editor** (`config/omp_editor.lua`, `scripts/omp-editor`): omp's external-editor key (`Ctrl+E` in `~/.omp/agent/keybindings.yml`; Alt+G for `local://` files) edits the draft in Neovim. The omp extension `~/.omp/agent/extensions/external-editor.ts` sets omp's `$VISUAL` to `scripts/omp-editor`; `$VISUAL` everywhere else stays plain nvim. The script picks the nvim:
 
-**Terminal tools** (`config/tui.lua`): under tmux, lazygit and lazydocker open in a 90% tmux popup in nvim's cwd (lazygit with its own config, like tmux's `prefix g`); elsewhere in a snacks float. Normal-mode `<CR>` (`<C-m>` is the same key to Neovim) opens pj's project tasks palette, tmux's `prefix t`, for nvim's cwd. It stays plain `<CR>` in special buffers (quickfix, command-line window), with a count, and outside tmux.
+1. Inside nvim's own terminal (`$NVIM`), that nvim.
+2. Under tmux, a running nvim of the session, preferring one in omp's window. Each nvim publishes its RPC address as the tmux pane option `@nvim-server` at startup.
+3. Under tmux with none running, a new nvim in a pane split off omp's. It listens on a known socket and stays the session's nvim if the draft is closed with `:bd` rather than `:wq`.
+4. Elsewhere, plain `nvim` in omp's terminal.
+
+A running nvim opens the draft as a new buffer in a tab of its own, and its tmux pane takes focus. The draft is done once no window shows it (`:wq`, `:q`, `:bd`). omp then reads it back and gets focus again. The draft buffer is `bufhidden=wipe`, so it never enters a saved session.
+
+**omp-continue**: the fish function `omp-continue` (chezmoi: `dot_config/fish/functions/omp-continue.fish`) runs `nvim +OmpContinue`. It is the pick-up-where-you-left-off layout. nvim restores this worktree/branch session as on any start. `:OmpContinue` (`config/omp_term.lua`) then opens omp below nvim exactly as `<C-a><C-a>` does (reusing a running omp pane, else resuming the directory's latest session). It also opens the treemux file tree at the window's right edge (`config/treemux.lua`). Focus ends in omp: treemux's toggle runs in the background and selects nvim when it finishes, so `config.treemux.open` appends the select of the omp pane to that same command. Outside tmux, the function starts a new tmux session for the layout.
+
+**Terminal tools** (`config/tui.lua`): `<C-g><C-g>` and `<C-d><C-d>` open lazygit and lazydocker in a tmux window (tab) of their own, right after nvim's, in nvim's cwd; there is no terminal plugin in nvim for them. Pressing the key again selects the running window (tagged with the window option `@nvim-tui`) instead of starting another. Quitting the tool closes its window, tmux goes back to nvim's, and the focus event re-reads buffers it changed. Both need tmux; elsewhere they only warn. Normal-mode `<CR>` (`<C-m>` is the same key to Neovim) opens pj's project tasks palette, tmux's `prefix t`, for nvim's cwd. It stays plain `<CR>` in special buffers (quickfix, command-line window), with a count, and outside tmux.
 
 **UI**: the colorscheme follows the desktop's light/dark mode (`config/theme.lua`). On a dark one it is cyberdream (muted variant); on a light one, such as Omarchy's Hazy Peak, it is [koda.nvim](https://github.com/oskarnurm/koda.nvim)'s `koda-light`, with its background set to the theme's `#cccccc` and its cursor line, line numbers and comments adjusted to match. On Omarchy the mode is read from the active theme's `colors.toml` before the first colorscheme loads. Elsewhere it comes from `'background'` as Neovim detects it. Any later change of `'background'` swaps the colorscheme, and Omarchy's `theme-set` hook pushes `set background=…` into every running nvim, so open editors follow a theme switch. Bufferline, smear-cursor (loaded at `VeryLazy`). No statusline (`laststatus = 0`); heirline stays for the winbar breadcrumbs. Snacks dashboard is disabled.
 
@@ -130,10 +139,10 @@ Leader is `<Space>`; localleader is `,`. Prefixes: `<C-f>` find, `<C-g>` git/Git
 | `<C-f><C-f>` | LSP symbols |
 | `<C-i><C-i>` | Template picker (`<C-i>` is a prefix, so it also takes over `<Tab>` in normal mode) |
 | `<C-i>t` | Markdown/MDX: edit the table under the cursor, or pick one / create one |
-| `<C-r>` | Find & replace (grug-far; linewise visual selection limits the range) |
+| `<C-r>` | Find & replace (grug-far, in a full-width split along the bottom; linewise visual selection limits the range) |
 | `<C-e>` | Focus the treemux file tree sidebar (tmux pane); opens one when the window has none (`config/treemux.lua`) |
 
-File pickers open the selection with `:tab drop` on `<CR>` and in a vsplit on `<S-CR>`.
+File pickers open the selection with `:tab drop` on `<CR>` and in a horizontal split on `<S-CR>` (`<C-v>` still splits vertically): nvim's pane is too narrow for side-by-side windows.
 
 ### Editing and navigation
 
@@ -168,13 +177,13 @@ File pickers open the selection with `:tab drop` on `<CR>` and in a vsplit on `<
 
 | Key | Action |
 | --- | --- |
-| `<C-g><C-g>` | lazygit (tmux popup / snacks float) |
+| `<C-g><C-g>` | lazygit in its own tmux window |
 | `<C-g><C-d>` | CodeDiff review workspace |
 | `<C-g>d` / `<C-g><C-b>` | Git diff / branches picker |
 | `<C-g><C-i>` / `<C-g>I` | GitHub issues (open / all) |
 | `<C-g><C-p>` / `<C-g>P` | GitHub PRs (open / all) |
 | `<C-g>o` | Open the repo on the web |
-| `<C-d><C-d>` | lazydocker (tmux popup / snacks float) |
+| `<C-d><C-d>` | lazydocker in its own tmux window |
 | `<CR>` / `<C-m>` | pj project tasks palette (tmux only; plain `<CR>` in special buffers or with a count) |
 
 ### Assist
