@@ -1,10 +1,10 @@
 --- Oh My Pi terminal, opened with <C-a><C-a>; in visual mode the bind also
 --- hands omp the selection as a file reference.
 ---
---- Under tmux (config.pane_nav's env) omp is a tmux pane right of Neovim's,
---- 25% of the window's width. The bind reuses an omp pane before splitting
---- a new one: one already in Neovim's window is focused; otherwise one from
---- another window of the session (in Neovim's cwd first) is moved right of Neovim;
+--- Under tmux (config.pane_nav's env) omp is a tmux pane below Neovim's,
+--- 30% of its height. The bind reuses an omp pane before splitting a new
+--- one: one already in Neovim's window is focused; otherwise one from another
+--- window of the session (in Neovim's cwd first) is moved below Neovim;
 --- only with none running is a new one split off. Neovim never kills it.
 ---
 --- A new omp, in tmux or not, runs `omp --continue`: it resumes the latest
@@ -22,11 +22,12 @@
 ---
 --- :OmpContinue (fish's `omp-continue` runs `nvim +OmpContinue`, see
 --- ~/.config/fish/functions/omp-continue.fish) lays out the window: the same
---- omp pane plus the treemux file tree on the left (config.treemux.open),
---- and ends with focus in omp. Neovim's VimEnter restores its own buffers
---- (config.session) behind it.
+--- omp pane plus the treemux file tree at the window's right edge
+--- (config.treemux.open), and ends with focus in omp: nvim above omp (70/30)
+--- in one column, the tree beside both. Neovim's VimEnter restores its own
+--- buffers (config.session) behind it.
 ---
---- Elsewhere it is a snacks terminal on the right, toggled; the visual send
+--- Elsewhere it is a snacks terminal at the bottom, 30% of the editor, toggled; the visual send
 --- needs tmux. `Snacks.terminal.toggle` keys terminals by cmd + window-local
 --- cwd + v:count1, so toggling from a buffer whose window has another cwd
 --- spawns a second omp. Holding the handle here keeps exactly one session; it
@@ -119,37 +120,28 @@ local function find_omp(anchor)
   return best, rank == 3
 end
 
---- Focus the omp pane right of Neovim, reusing one or splitting off
---- `omp --continue`. The pane is marked @treemux-keep-width, so opening the
---- treemux sidebar (scripts/toggle.sh in the prdlk fork) takes its columns
---- from the other panes and leaves omp's width as it was; tmux.conf's
---- even-out hooks skip windows holding such a pane. A new pane is marked in
---- the same tmux command list as the split, before those hooks run.
---- `anchor` is the pane to put omp right of: Neovim's own by default; the
+--- Focus the omp pane below Neovim, reusing one or splitting off
+--- `omp --continue`. A new or joined pane takes 30% of Neovim's height and
+--- is marked @pane-fixed in the same tmux command, so tmux.conf's even-out
+--- hooks (which run after it) leave the split as it is. The treemux
+--- sidebar's full-height split sits beside the nvim/omp column.
+--- `anchor` is the pane to put omp below: Neovim's own by default; the
 --- treemux sidebar passes its editor or shell pane (send_paths).
 --- @param anchor? string
 --- @return string|nil pane id
 local function tmux_open(anchor)
   local self = anchor or vim.env.TMUX_PANE
   local pane, here = find_omp(self)
-  local ok
-  if here then
-    ok = tmux { "select-pane", "-t", pane }
-  else
-    -- 25% of the window, whatever share of it Neovim's pane has (the treemux
-    -- tree may already sit left of it): tree 10%, nvim 65%, omp 25%
-    local width = tmux { "display-message", "-p", "-t", self, "#{e|/:#{e|*:#{window_width},25},100}" }
-    if not width then return end
-    if pane then
-      local join = { "join-pane", "-h", "-l", width, "-s", pane, "-t", self }
-      return tmux(vim.list_extend(join, { ";", "set-option", "-p", "-t", pane, "@treemux-keep-width", "1" })) and pane
-    end
-    local split = { "split-window", "-h", "-l", width, "-t", self, "-c", vim.fn.getcwd(), "-P", "-F", "#{pane_id}" }
-    return tmux(vim.list_extend(split, { "omp", "--continue", ";", "set-option", "-p", "@treemux-keep-width", "1" }))
+  if here then return tmux { "select-pane", "-t", pane } and pane end
+  if pane then
+    return tmux { "join-pane", "-v", "-l", "30%", "-s", pane, "-t", self, ";", "set-option", "-p", "-t", pane, "@pane-fixed", "1" }
+      and pane
   end
-  if not ok then return end
-  tmux { "set-option", "-p", "-t", pane, "@treemux-keep-width", "1" }
-  return pane
+  local cwd = vim.fn.getcwd()
+  return tmux {
+    "split-window", "-v", "-l", "30%", "-t", self, "-c", cwd, "-P", "-F", "#{pane_id}", "omp", "--continue",
+    ";", "set-option", "-p", "@pane-fixed", "1",
+  }
 end
 
 --- Bracketed-paste `text` into omp's input once its TUI has enabled
@@ -231,16 +223,16 @@ function M.toggle()
   end
   term = require("snacks").terminal.open({ "omp", "--continue" }, {
     win = {
-      position = "right",
-      width = 0.25,
+      position = "bottom",
+      height = 0.3,
       -- buffer-local, so <C-a> keeps reaching other terminals unchanged
       keys = { omp_hide = { "<C-a><C-a>", "hide", mode = { "n", "t" }, desc = "Hide Oh My Pi" } },
     },
   })
 end
 
---- The :OmpContinue layout: omp right of Neovim and the treemux tree left of
---- it; focus ends in omp.
+--- The :OmpContinue layout: omp below Neovim and the treemux tree at the
+--- window's right edge; focus ends in omp.
 function M.continue()
   if require("config.pane_nav").env() ~= "tmux" then return warn "The omp-continue layout needs tmux" end
   require("config.treemux").open(tmux_open())

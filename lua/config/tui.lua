@@ -1,40 +1,57 @@
 --- Full-screen TUIs (lazygit <C-g><C-g>, lazydocker <C-d><C-d>) and pj's
 --- project tasks palette (<CR> / <C-m>).
 ---
---- Under tmux (config.pane_nav's env) they open in a 90% tmux popup over this
---- Neovim's window, the way tmux.conf's prefix + g opens lazygit; elsewhere in
---- a snacks float. The tmux lazygit runs on its own config: snacks' generated
---- theme and nvim-remote edit preset belong to a lazygit inside Neovim (the
---- preset sends `q` to $NVIM to close the float before opening a file).
+--- The TUIs are tmux windows (tabs) of their own, opened right after
+--- Neovim's, in its cwd; no terminal plugin inside Neovim. Pressing the key
+--- again selects the running one instead of starting a second. Quitting the
+--- TUI closes its window and tmux goes back to the last window, Neovim's.
+--- On its way out the window runs `checktime` in this Neovim over its RPC
+--- server (v:servername), so buffers the TUI changed (checkout, stash,
+--- discard) are re-read; tmux's focus event alone does not reach Neovim
+--- without a client attached. They need tmux.
 local M = {}
 
---- Show `cmd` in a tmux popup in Neovim's cwd. The tmux client blocks until
---- the popup closes, then buffers are re-checked for changes made in it
---- (checkout, stash, discard).
---- @param cmd string
-local function popup(cmd)
-  local args = { "tmux", "display-popup", "-E", "-w", "90%", "-h", "90%" }
-  vim.list_extend(args, { "-t", vim.env.TMUX_PANE, "-d", vim.fn.getcwd(), cmd })
-  vim.system(args, { text = true }, function(result)
-    vim.schedule(function()
-      local err = vim.trim(result.stderr or "")
-      if err ~= "" then vim.notify(("tmux popup %s: %s"):format(cmd, err), vim.log.levels.WARN) end
-      vim.cmd.checktime()
-    end)
-  end)
-end
+local function warn(msg) vim.notify(msg, vim.log.levels.WARN, { title = "tmux" }) end
 
 local function tmux() return require("config.pane_nav").env() == "tmux" end
 
-function M.lazygit()
-  if tmux() then return popup "lazygit" end
-  require("snacks").lazygit()
+--- @param args string[]
+--- @return string|nil stdout, nil on failure (warned about)
+local function run(args)
+  local res = vim.system(vim.list_extend({ "tmux" }, args), { text = true }):wait()
+  if res.code == 0 then return res.stdout end
+  warn(("tmux %s: %s"):format(args[1], vim.trim(res.stderr or "")))
 end
 
-function M.lazydocker()
-  if tmux() then return popup "lazydocker" end
-  require("snacks").terminal.toggle("lazydocker", { win = { style = "float" } })
+--- Select the tmux window running `cmd` for Neovim's cwd, or open one right
+--- after Neovim's window. Windows are tagged with the window option
+--- @nvim-tui = `cmd:cwd`, set in the same command list as new-window: the
+--- TUI's own cwd is no key (lazygit moves to the repository root).
+--- @param cmd string
+local function window(cmd)
+  if not tmux() then return warn(cmd .. " opens in a tmux window: start nvim inside tmux") end
+  local pane, key = vim.env.TMUX_PANE, cmd .. ":" .. vim.fn.getcwd()
+  local out = run { "list-windows", "-t", pane, "-F", "#{window_id}\t#{@nvim-tui}" }
+  if not out then return end
+  for line in out:gmatch "[^\n]+" do
+    local id, tag = line:match "^(%S+)\t(.*)$"
+    if tag == key then return run { "select-window", "-t", id } end
+  end
+  -- new-window takes a window, not a pane, as its target
+  local win = run { "display-message", "-p", "-t", pane, "#{window_id}" }
+  if not win then return end
+  -- the window's command runs in tmux's default-shell (sh -c)
+  local shell = ("%s; nvim --clean --server %s --remote-expr 'execute(\"checktime\")' >/dev/null"):format(
+    cmd,
+    vim.fn.shellescape(vim.v.servername)
+  )
+  local new = { "new-window", "-a", "-t", vim.trim(win), "-c", vim.fn.getcwd(), shell }
+  run(vim.list_extend(new, { ";", "set-option", "-w", "@nvim-tui", key }))
 end
+
+function M.lazygit() window "lazygit" end
+
+function M.lazydocker() window "lazydocker" end
 
 local PALETTE = vim.fs.normalize "~/.config/tmux/plugins/tmux-palette-plugin/bin/tmux-palette.sh"
 
