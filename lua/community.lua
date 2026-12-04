@@ -25,10 +25,13 @@ return {
   { import = "astrocommunity.pack.terraform" },
   { import = "astrocommunity.pack.typescript" },
   { import = "astrocommunity.pack.tailwindcss" },
+  -- Python, all Astral: ty (types, completion, hover, navigation) and ruff
+  -- (lint, import sorting, formatting); see plugins/python.lua and
+  -- plugins/conform.lua. The base pack adds treesitter, debugpy, neotest and
+  -- venv-selector.
   { import = "astrocommunity.pack.python.base" },
-  { import = "astrocommunity.pack.python.basedpyright" },
+  { import = "astrocommunity.pack.python.ty" },
   { import = "astrocommunity.pack.python.ruff" },
-  { import = "astrocommunity.pack.python.black" },
   { import = "astrocommunity.lsp.nvim-lsp-file-operations" },
   { import = "astrocommunity.colorscheme.cyberdream-nvim" },
 }
