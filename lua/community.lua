@@ -27,8 +27,8 @@ return {
   { import = "astrocommunity.pack.tailwindcss" },
   -- Python, all Astral: ty (types, completion, hover, navigation) and ruff
   -- (lint, import sorting, formatting); see plugins/python.lua and
-  -- plugins/conform.lua. The base pack adds treesitter, debugpy, neotest and
-  -- venv-selector.
+  -- plugins/conform.lua. The base pack adds treesitter, debugpy and neotest
+  -- (its venv-selector is turned off in plugins/python.lua).
   { import = "astrocommunity.pack.python.base" },
   { import = "astrocommunity.pack.python.ty" },
   { import = "astrocommunity.pack.python.ruff" },
