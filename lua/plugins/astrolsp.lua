@@ -5,8 +5,8 @@
 --- of being a global bind that errors or silently does nothing.
 ---
 --- Deliberately configured elsewhere:
----   * per-server settings: basedpyright interpreter resolution lives in
----     plugins/python.lua, the language packs in community.lua own the rest
+---   * per-server settings: ty's in plugins/python.lua, the language packs
+---     in community.lua own the rest
 ---   * formatting: conform owns it end to end. The astrocommunity conform
 ---     pack sets `formatting.disabled = true` here, and the pre-save code
 ---     action pass hangs off conform's `format_on_save` hook so its order

@@ -9,13 +9,16 @@ return {
   {
     "stevearc/conform.nvim",
     opts = function(_, opts)
-      -- Python: ruff sorts imports (I001, black-compatible isort profile by
-      -- default), then black formats. Pinned here because the ruff and black
-      -- subpacks each append their own chain (ruff_fix/ruff_format + black).
-      -- black always emits 4-space indentation, so mixed tab/space indentation
-      -- is normalized on save instead of surviving to raise TabError at runtime.
+      -- Python: ruff sorts imports (I001), then ruff formats (black's style,
+      -- configured under [tool.ruff] / [tool.ruff.format]). Fixes come from
+      -- ruff's LSP in the code action pass (source.fixAll.ruff), so no
+      -- ruff_fix here: the pack's chain would run it, and unsafe-ish fixes
+      -- such as removing an unused import mid-edit belong to save, not to
+      -- <Leader>lf. ruff format always emits 4-space indentation, so mixed
+      -- tab/space indentation is normalized on save instead of surviving to
+      -- raise TabError at runtime.
       if not opts.formatters_by_ft then opts.formatters_by_ft = {} end
-      opts.formatters_by_ft.python = { "ruff_organize_imports", "black" }
+      opts.formatters_by_ft.python = { "ruff_organize_imports", "ruff_format" }
 
       -- The pack's function returns nil when autoformat is toggled off
       -- (<Leader>uf buffer / <Leader>uF global), so one toggle governs the
