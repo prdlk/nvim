@@ -4,7 +4,7 @@
 -- Confirm action for file-opening pickers: <CR> opens the selection as a
 -- tab via `tabdrop` (:tab drop semantics — focus the buffer if it's already
 -- visible in any tab, don't spawn a tab from an empty buffer, else open a
--- new tab). Explicit edit-cmd keybinds (<S-CR>/<c-v> vsplit, <c-s> split)
+-- new tab). Explicit edit-cmd keybinds (<S-CR>/<c-s> split, <c-v> vsplit)
 -- carry `action.cmd` and are passed through untouched.
 local function tab_confirm(picker, item, action)
   local actions = require "snacks.picker.actions"
@@ -12,16 +12,18 @@ local function tab_confirm(picker, item, action)
   return actions.jump(picker, item, vim.tbl_extend("force", {}, action, { cmd = "tabdrop" }))
 end
 
--- Tab-on-enter + vsplit-on-shift-enter for the file-opening pickers only;
--- location pickers (lsp_*, lines, diagnostics, grep) and sources with their
--- own confirm (git_branches, projects) keep their defaults.
+-- Tab-on-enter + split-on-shift-enter for the file-opening pickers only. A
+-- horizontal split (stacked): nvim's pane is a narrow column between omp and
+-- the treemux tree, too narrow for two windows side by side. Location
+-- pickers (lsp_*, lines, diagnostics, grep) and sources with their own
+-- confirm (git_branches, projects) keep their defaults.
 local picker_sources = {}
 for _, source in ipairs { "files", "git_files", "smart", "recent", "buffers" } do
   picker_sources[source] = {
     confirm = tab_confirm,
     win = {
-      input = { keys = { ["<S-CR>"] = { "edit_vsplit", mode = { "n", "i" } } } },
-      list = { keys = { ["<S-CR>"] = "edit_vsplit" } },
+      input = { keys = { ["<S-CR>"] = { "edit_split", mode = { "n", "i" } } } },
+      list = { keys = { ["<S-CR>"] = "edit_split" } },
     },
   }
 end

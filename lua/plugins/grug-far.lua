@@ -12,8 +12,9 @@ return {
     -- astgrep engines out of the Swap Engine (`,e`) cycle
     enabledEngines = { "ripgrep" },
 
-    -- right-hand split, matching where scooter used to open
-    windowCreationCommand = "botright vsplit",
+    -- full-width split along the bottom: nvim's pane is too narrow for a
+    -- side-by-side one
+    windowCreationCommand = "botright split",
 
     -- linewise selection (V) limits search/replace to that range,
     -- charwise selection (v) prefills the search input instead

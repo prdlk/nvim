@@ -129,7 +129,7 @@ return {
       -- fish's `omp-continue` starts `nvim +OmpContinue`, see config.omp_term
       OmpContinue = {
         function() require("config.omp_term").continue() end,
-        desc = "Layout: omp --continue pane right, treemux tree left",
+        desc = "Layout: omp --continue pane below nvim, treemux tree right",
       },
     },
     sessions = {
