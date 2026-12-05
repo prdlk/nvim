@@ -13,11 +13,12 @@ trap 'rm -f "$marker"' EXIT
 # vimscript single-quoted string
 quote() { printf "'%s'" "${1//\'/\'\'}"; }
 
-# Open FILE in the Neovim at $1; fails if nothing answers there.
+# Open FILE in the Neovim at $1, with omp's cwd ($PWD: omp runs $VISUAL in
+# its own cwd); fails if nothing answers there.
 open_in() {
 	[ -S "$1" ] || return 1
 	nvim --clean --server "$1" --remote-expr \
-		"luaeval('require(\"config.omp_editor\").open(_A[1], _A[2])', [$(quote "$file"), $(quote "$marker")])" \
+		"luaeval('require(\"config.omp_editor\").open(_A[1], _A[2], _A[3])', [$(quote "$file"), $(quote "$marker"), $(quote "$PWD")])" \
 		>/dev/null 2>&1
 }
 
@@ -60,7 +61,7 @@ else
 	server="${XDG_RUNTIME_DIR:-/tmp}/omp-editor-nvim-$$.sock"
 	tmux split-window -h -t "$here" -c "$PWD" \
 		nvim --listen "$server" "$file" \
-		+"lua require('config.omp_editor').track($(quote "$marker"))"
+		+"lua require('config.omp_editor').track($(quote "$marker"), nil, $(quote "$PWD"))"
 	for _ in $(seq 50); do
 		[ -S "$server" ] && break
 		sleep 0.1
