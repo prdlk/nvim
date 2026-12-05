@@ -55,13 +55,16 @@ if [ -n "$server" ] && open_in "$server"; then
 	tmux select-window -t "$nvim_pane" \; select-pane -t "$nvim_pane"
 	wait_done "$server"
 else
-	# None running: a Neovim of its own in a pane right of omp's. It listens on
-	# a known socket, publishes it as @nvim-server and stays the session's
-	# Neovim if the draft is closed with :bd rather than :wq.
+	# None running: a Neovim of its own in a pane above omp's, 67% of the
+	# height (omp keeps 33%), marked @pane-fixed in the same tmux command so
+	# tmux.conf's even-out hooks leave the split alone. It listens on a known
+	# socket, publishes it as @nvim-server and stays the session's Neovim if
+	# the draft is closed with :bd rather than :wq.
 	server="${XDG_RUNTIME_DIR:-/tmp}/omp-editor-nvim-$$.sock"
-	tmux split-window -h -t "$here" -c "$PWD" \
+	tmux split-window -v -b -l 67% -t "$here" -c "$PWD" \
 		nvim --listen "$server" "$file" \
-		+"lua require('config.omp_editor').track($(quote "$marker"), nil, $(quote "$PWD"))"
+		+"lua require('config.omp_editor').track($(quote "$marker"), nil, $(quote "$PWD"))" \
+		\; set-option -p @pane-fixed 1
 	for _ in $(seq 50); do
 		[ -S "$server" ] && break
 		sleep 0.1
