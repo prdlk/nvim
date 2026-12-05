@@ -152,6 +152,8 @@ return {
     -- tree re-roots with it.
     rooter = {
       detector = {
+        -- omp's Ctrl+E drafts (temp files): the omp session's own cwd
+        function(bufnr) return require("config.omp_editor").cwd(bufnr) end,
         "lsp",
         { ".git", "_darcs", ".hg", ".bzr", ".svn" },
         {
