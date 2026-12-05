@@ -95,7 +95,9 @@ Keys come from `INCEPTION_API_KEY`, `OPENCODE_GO_API_KEY` and `OPENROUTER_API_KE
 3. Under tmux with none running, a new nvim in a pane split off omp's. It listens on a known socket and stays the session's nvim if the draft is closed with `:bd` rather than `:wq`.
 4. Elsewhere, plain `nvim` in omp's terminal.
 
-A running nvim opens the draft as a new buffer in a tab of its own, and its tmux pane takes focus. The draft is done once no window shows it (`:wq`, `:q`, `:bd`). omp then reads it back and gets focus again. The draft buffer is `bufhidden=wipe`, so it never enters a saved session.
+A running nvim opens the draft as a new buffer in a tab of its own, and its tmux pane takes focus. The draft is done once no window shows it (`:wq`, `:q`, `:bd`). omp then reads it back and gets focus again. The draft buffer is `bufhidden=wipe`, so it never enters a saved session. The draft remembers the omp session's cwd: the rooter keeps nvim's cwd there instead of moving it to the temp directory.
+
+**Prompt optimizer** (`config/omp_optimize.lua`): on a draft (`omp-editor-*.md`), `<C-a><C-o>` rewrites the prompt with omp's `prompt-optimizer` subagent (`~/.omp/agent/agents/prompt-optimizer.md`). The run is a headless `omp -p` in the draft's omp session cwd, so the subagent sees that project's skills, agents and MCP config. It takes about 20–30 s and nvim stays usable meanwhile. The result replaces the buffer as one undo step (`u` restores the original), and the subagent's report shows as a notification; `:wq` then hands the result to omp. If you edit the buffer during the run, the result opens in a split instead. `:OmpOptimize [notes]` does the same on any buffer, with optional notes for the subagent, and `:OmpOptimizeCancel` stops a run. The relay session runs on the `smol` model role, the subagent on `@slow`. Each run is capped at $5 and 5 minutes.
 
 **omp-continue**: the fish function `omp-continue` (chezmoi: `dot_config/fish/functions/omp-continue.fish`) runs `nvim +OmpContinue`. It is the pick-up-where-you-left-off layout. nvim restores this worktree/branch session as on any start. `:OmpContinue` (`config/omp_term.lua`) then opens omp below nvim exactly as `<C-a><C-a>` does (reusing a running omp pane, else resuming the directory's latest session). It also opens the treemux file tree at the window's right edge (`config/treemux.lua`). Focus ends in omp: treemux's toggle runs in the background and selects nvim when it finishes, so `config.treemux.open` appends the select of the omp pane to that same command. Outside tmux, the function starts a new tmux session for the layout.
 
@@ -201,6 +203,7 @@ File pickers open the selection with `:tab drop` on `<CR>` and in a horizontal s
 | `<C-l>` / `<C-w>` / `<C-h>` (insert) | Accept the ghost text / accept its next word / dismiss it; each keeps its usual meaning when no ghost text shows |
 | `<M-]>` / `<M-[>` (insert) | Next / previous ghost-text suggestion, or request one |
 | `<C-a><C-a>` | Oh My Pi (tmux pane right / toggled snacks terminal); visual: send the selected lines to it |
+| `<C-a><C-o>` | omp drafts (`omp-editor-*.md`): optimize the prompt with omp's `prompt-optimizer` subagent |
 
 LSP binds are created only when the attached server supports the method (`plugins/astrolsp.lua`).
 
