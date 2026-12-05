@@ -1,7 +1,8 @@
---- omp's external editor (Ctrl+G in omp, app.editor.external) is Neovim.
+--- omp's external editor (Ctrl+E in omp, app.editor.external in
+--- ~/.omp/agent/keybindings.yml) is Neovim.
 ---
 --- omp runs $VISUAL on a temp file holding its draft and reads the file back
---- once the editor exits 0. ~/.omp/agent/extensions/nvim-editor.ts points
+--- once the editor exits 0. ~/.omp/agent/extensions/external-editor.ts points
 --- $VISUAL at scripts/omp-editor in this config, which picks the Neovim:
 ---
 ---   * omp in a Neovim :terminal: that Neovim ($NVIM);
@@ -15,16 +16,36 @@
 --- draft, which `track` removes once no window shows the draft any more
 --- (`:wq`, `:q`, `:bd`), or on Neovim's socket going away. The draft buffer
 --- is bufhidden=wipe, so it never lands in a session.
+---
+--- Each draft remembers the omp session's cwd (`cwd`): the rooter keeps
+--- Neovim's cwd there rather than moving it to the temp directory, and the
+--- prompt optimizer (config.omp_optimize) runs in that project.
 --- @module config.omp_editor
 
 local M = {}
 
+local pending = {} ---@type table<string, string> draft path -> omp's cwd, until its buffer exists
+
+local function key(path) return vim.uv.fs_realpath(path) or vim.fs.normalize(path) end
+
+--- The omp session's cwd for draft buffer `buf`, or nil for any other buffer.
+--- @param buf integer
+--- @return string?
+function M.cwd(buf)
+  if buf == 0 then buf = vim.api.nvim_get_current_buf() end
+  local name = vim.api.nvim_buf_get_name(buf)
+  return vim.b[buf].omp_cwd or (name ~= "" and pending[key(name)] or nil)
+end
+
 --- Watch `buf`, omp's draft, and remove `marker` once it is done.
 --- @param marker string
 --- @param buf? integer default: the current buffer
-function M.track(marker, buf)
+--- @param cwd? string the omp session's cwd
+function M.track(marker, buf, cwd)
   buf = buf or vim.api.nvim_get_current_buf()
   vim.bo[buf].bufhidden = "wipe"
+  if cwd and cwd ~= "" then vim.b[buf].omp_cwd = cwd end
+  pending[key(vim.api.nvim_buf_get_name(buf))] = nil
   vim.api.nvim_create_autocmd({ "BufWipeout", "BufDelete", "BufUnload" }, {
     buffer = buf,
     once = true,
@@ -34,12 +55,15 @@ function M.track(marker, buf)
 end
 
 --- Open omp's draft `file` in a new tab and track it (scripts/omp-editor
---- calls this over RPC).
+--- calls this over RPC). `cwd` is registered first: the rooter runs on the
+--- tab's BufEnter, before the buffer variable can be set.
 --- @param file string
 --- @param marker string
-function M.open(file, marker)
+--- @param cwd? string the omp session's cwd
+function M.open(file, marker, cwd)
+  if cwd and cwd ~= "" then pending[key(file)] = cwd end
   vim.cmd.tabedit(vim.fn.fnameescape(file))
-  M.track(marker)
+  M.track(marker, nil, cwd)
 end
 
 --- Publish this Neovim's RPC address on its tmux pane (@nvim-server), so
