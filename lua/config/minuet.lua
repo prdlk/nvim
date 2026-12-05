@@ -1,5 +1,5 @@
---- minuet-ai.nvim: ghost-text completion (virtualtext) in insert mode and
---- next-edit prediction (duet) in normal mode, served by the first reachable
+--- minuet-ai.nvim: ghost-text completion (virtualtext) in insert mode and,
+--- on request (<C-a>e), next-edit prediction (duet), served by the first reachable
 --- provider of, in order:
 ---
 ---   1. Inception    FIM mercury-coder; duet: mercury-3 chat
@@ -81,7 +81,8 @@ M.providers = {
         stream = true,
         template = FIM_TEMPLATE,
         get_text_fn = {},
-        optional = { max_tokens = 256, stop = { "\n\n" } },
+        -- short suggestions: a few lines, not whole functions
+        optional = { max_tokens = 64, stop = { "\n\n" } },
         transform = {},
       },
     },
@@ -259,14 +260,25 @@ function M.select(force)
   probe_from(1)
 end
 
---- Auto-trigger gate for both ghost text and next edits: a reachable
---- provider, a file buffer, not the LeetCode work directory, not toggled off.
+--- Gate for next edits and the toggle: a reachable provider, a file buffer,
+--- not the LeetCode work directory, not toggled off.
 --- @return boolean
 function M.enabled()
   return reachable
     and not vim.g.minuet_disabled
     and vim.bo.buftype == ""
     and vim.api.nvim_buf_get_name(0):sub(1, #LEETCODE_DIR) ~= LEETCODE_DIR
+end
+
+--- Auto-trigger gate for ghost text, checked once the debounce has passed:
+--- `enabled`, something typed since entering insert mode (entering alone, or
+--- `o` on its own, asks for nothing), and the cursor at the end of the line
+--- (no suggestions while editing in the middle of one). <M-]> asks anyway.
+--- @return boolean
+function M.ghost()
+  if not M.enabled() or vim.b.changedtick == vim.b.minuet_insert_tick then return false end
+  local col = vim.api.nvim_win_get_cursor(0)[2]
+  return vim.api.nvim_get_current_line():sub(col + 1):match "^%s*$" ~= nil
 end
 
 function M.toggle()
@@ -316,40 +328,10 @@ function M.setup()
     callback = function() M.select() end,
   })
 
-  -- Next edits are predicted after an edit made in normal mode, or after
-  -- leaving an insert that changed the buffer, once 600 ms pass without
-  -- another change. Duet's own auto trigger is off: it debounces
-  -- TextChangedI too, so an insert that pauses before <Esc> never
-  -- predicts, and leaving insert mode raises no TextChanged.
-  local timer = assert(vim.uv.new_timer())
-  local function schedule(buf)
-    timer:start(600, 0, vim.schedule_wrap(function()
-      if
-        buf == vim.api.nvim_get_current_buf()
-        and vim.fn.mode() == "n"
-        and vim.bo[buf].modifiable
-        and vim.bo[buf].filetype ~= "python"
-        and M.enabled()
-      then
-        require("minuet.duet").action.predict()
-      end
-    end))
-  end
+  -- marks where an insert starts, for M.ghost
   vim.api.nvim_create_autocmd("InsertEnter", {
     group = group,
     callback = function(ev) vim.b[ev.buf].minuet_insert_tick = vim.b[ev.buf].changedtick end,
-  })
-  vim.api.nvim_create_autocmd("InsertLeave", {
-    group = group,
-    desc = "Predict the next edit after a changing insert",
-    callback = function(ev)
-      if vim.b[ev.buf].changedtick ~= vim.b[ev.buf].minuet_insert_tick then schedule(ev.buf) end
-    end,
-  })
-  vim.api.nvim_create_autocmd("TextChanged", {
-    group = group,
-    desc = "Predict the next edit after a normal-mode change",
-    callback = function(ev) schedule(ev.buf) end,
   })
 
   local vt = require("minuet.virtualtext").action
@@ -369,6 +351,8 @@ function M.setup()
       require("config.pane_nav").navigate "right"
     end
   end, { desc = "Apply next edit, else move right a split" })
+  -- next edits only on request: an automatic prediction after every change
+  -- was too eager
   map("n", "<C-a>e", duet.predict, { desc = "Predict next edit" })
   map("n", "<C-a>x", duet.dismiss, { desc = "Dismiss next edit" })
 end
@@ -377,16 +361,18 @@ end
 --- @param p MinuetProvider
 --- @return table
 function M.opts(p)
-  local gate = { M.enabled }
   local opts = vim.tbl_extend("force", {
     provider = p.completion.provider,
     provider_options = { [p.completion.provider] = p.completion.options },
     n_completions = 1,
     notify = "warn",
-    enable_predicates = gate,
+    -- ask only after 1.2 s without typing, and at most every 1.5 s
+    debounce = 1200,
+    throttle = 1500,
+    enable_predicates = { M.ghost },
     virtualtext = {
-      -- alongside blink's menu, as Supermaven's ghost text was
-      show_on_completion_menu = true,
+      -- not while blink's menu is open: one suggestion at a time
+      show_on_completion_menu = false,
       auto_trigger_ft = { "*" },
       auto_trigger_ignore_ft = { "python" },
     },

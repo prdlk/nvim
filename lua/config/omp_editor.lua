@@ -8,7 +8,7 @@
 ---   * omp in a Neovim :terminal: that Neovim ($NVIM);
 ---   * under tmux: a Neovim in the omp pane's window, else elsewhere in its
 ---     session, found by the pane option @nvim-server that `setup` publishes;
----   * under tmux with none running: a new Neovim in a pane split off omp's;
+---   * under tmux with none running: a new Neovim in a pane above omp's (67%);
 ---   * otherwise plain `nvim FILE` in omp's terminal.
 ---
 --- An existing Neovim opens the draft as a new buffer in a tab of its own
