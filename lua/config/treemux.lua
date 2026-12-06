@@ -49,11 +49,13 @@ end
 --- Open a sidebar for `pane` the way treemux's `prefix <key>` does: BSpace
 --- focuses it, Tab keeps focus on `pane`. `after`, when given, is focused
 --- once the toggle is done (it runs in the background and selects `pane` at
---- its end, so a select-pane issued here would be undone).
+--- its end, so a select-pane issued here would be undone), and zoomed too
+--- with `zoom`.
 --- @param pane string
 --- @param key "Bspace"|"Tab"
 --- @param after? string pane id
-local function toggle(pane, key, after)
+--- @param zoom? boolean
+local function toggle(pane, key, after, zoom)
   local args = vim.trim(tmux { "show-options", "-gv", "@treemux-key-" .. key } or "")
   local script = vim.fn.expand "~/.config/tmux/plugins/treemux/scripts/toggle.sh"
   if args == "" or vim.fn.executable(script) == 0 then
@@ -61,7 +63,11 @@ local function toggle(pane, key, after)
     return
   end
   local command = ("%s %s %s"):format(vim.fn.shellescape(script), vim.fn.shellescape(args), pane)
-  if after then command = ("%s; tmux select-pane -t %s"):format(command, vim.fn.shellescape(after)) end
+  if after then
+    local target = vim.fn.shellescape(after)
+    command = ("%s; tmux select-pane -t %s"):format(command, target)
+    if zoom then command = ("%s \\; resize-pane -Z -t %s"):format(command, target) end
+  end
   tmux { "run-shell", "-b", command }
 end
 
@@ -77,15 +83,19 @@ function M.focus()
 end
 
 --- Open a sidebar in this window unless it has one. Focus ends on `focus`
---- when given, else stays here.
+--- when given, else stays here; `zoom` then zooms `focus` as the last step.
+--- select-pane always unzooms first, so the zoom toggle can only zoom.
 --- @param focus? string pane id
-function M.open(focus)
+--- @param zoom? boolean
+function M.open(focus, zoom)
   local pane = own_pane()
   if not pane then return end
   if not sidebar(pane) then
-    toggle(pane, "Tab", focus)
+    toggle(pane, "Tab", focus, zoom)
   elseif focus then
-    tmux { "select-pane", "-t", focus }
+    local args = { "select-pane", "-t", focus }
+    if zoom then vim.list_extend(args, { ";", "resize-pane", "-Z", "-t", focus }) end
+    tmux(args)
   end
 end
 

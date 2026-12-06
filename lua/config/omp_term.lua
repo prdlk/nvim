@@ -20,12 +20,12 @@
 --- file, so the agent never reads stale disk content. A freshly split omp gets
 --- the paste once its TUI is up, which tmux's bracket_paste_flag reports.
 ---
---- :OmpContinue (fish's `omp-continue` runs `nvim +OmpContinue`, see
---- ~/.config/fish/functions/omp-continue.fish) lays out the window: the same
---- omp pane plus the treemux file tree at the window's right edge
---- (config.treemux.open), and ends with focus in omp: nvim above omp (67/33)
---- in one column, the tree beside both. Neovim's VimEnter restores its own
---- buffers (config.session) behind it.
+--- :OmpContinue (~/.local/bin/omp-continue runs `nvim +OmpContinue!`) lays
+--- out the window: the same omp pane plus the treemux file tree at the
+--- window's right edge (config.treemux.open), and ends with focus in omp:
+--- nvim above omp (67/33) in one column, the tree beside both. With the bang
+--- the omp pane is then zoomed, the last step. Neovim's VimEnter restores its
+--- own buffers (config.session) behind it.
 ---
 --- Elsewhere it is a snacks terminal at the bottom, 33% of the editor, toggled; the visual send
 --- needs tmux. `Snacks.terminal.toggle` keys terminals by cmd + window-local
@@ -232,10 +232,11 @@ function M.toggle()
 end
 
 --- The :OmpContinue layout: omp below Neovim and the treemux tree at the
---- window's right edge; focus ends in omp.
-function M.continue()
+--- window's right edge; focus ends in omp, zoomed with `zoom`.
+--- @param zoom? boolean
+function M.continue(zoom)
   if require("config.pane_nav").env() ~= "tmux" then return warn "The omp-continue layout needs tmux" end
-  require("config.treemux").open(tmux_open())
+  require("config.treemux").open(tmux_open(), zoom)
 end
 
 return M
