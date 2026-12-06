@@ -126,10 +126,12 @@ return {
   ---@type AstroCoreOpts
   opts = {
     commands = {
-      -- fish's `omp-continue` starts `nvim +OmpContinue`, see config.omp_term
+      -- `omp-continue` starts `nvim +OmpContinue!`, see config.omp_term; the
+      -- bang zooms the omp pane once the layout is done
       OmpContinue = {
-        function() require("config.omp_term").continue() end,
-        desc = "Layout: omp --continue pane below nvim, treemux tree right",
+        function(args) require("config.omp_term").continue(args.bang) end,
+        bang = true,
+        desc = "Layout: omp --continue pane below nvim, treemux tree right (! zooms omp)",
       },
     },
     sessions = {
