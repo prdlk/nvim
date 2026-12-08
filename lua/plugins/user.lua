@@ -13,8 +13,8 @@ local function tab_confirm(picker, item, action)
 end
 
 -- Tab-on-enter + split-on-shift-enter for the file-opening pickers only. A
--- horizontal split (stacked): nvim's pane is a narrow column between omp and
--- the treemux tree, too narrow for two windows side by side. Location
+-- horizontal split (stacked): nvim's pane is too narrow for two windows
+-- side by side. Location
 -- pickers (lsp_*, lines, diagnostics, grep) and sources with their own
 -- confirm (git_branches, projects) keep their defaults.
 local picker_sources = {}
@@ -68,10 +68,8 @@ return {
   { "nvimtools/none-ls.nvim", enabled = false },
   { "jay-babu/mason-null-ls.nvim", enabled = false },
 
-  -- the file tree is the treemux tmux sidebar, persistent in every tmux
-  -- window (prefix Tab / prefix BSpace, Ghostty ctrl+shift+e); its Neo-tree
-  -- setup lives in ~/.config/tmux/treemux_init.lua and opens files over RPC
-  -- in this window's nvim, else in the project's editor window
+  -- the file tree is mini.files (plugins/mini-files.lua, <C-e>), with the
+  -- old Neo-tree sidebar's keys
   { "nvim-neo-tree/neo-tree.nvim", enabled = false },
   -- only bridges a tree's renames to LSP (loads after neo-tree, which never
   -- loads now; pack.typescript imports it); AstroLSP's own file operations
@@ -109,9 +107,8 @@ return {
         sources = picker_sources,
       },
       -- startup restores the worktree/branch session, else opens the repo's
-      -- README.md, else shows this (config.session). Not in an nvim the
-      -- treemux sidebar starts for a forwarded key: that key decides.
-      dashboard = { enabled = not vim.env.TREEMUX_EDITOR },
+      -- README.md, else shows this (config.session).
+      dashboard = { enabled = true },
 
       -- GitHub issue/PR pickers and buffers (`<C-g>` binds in astrocore.lua)
       gh = {},

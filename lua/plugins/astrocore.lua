@@ -131,7 +131,7 @@ return {
       OmpContinue = {
         function(args) require("config.omp_term").continue(args.bang) end,
         bang = true,
-        desc = "Layout: omp --continue pane below nvim, treemux tree right (! zooms omp)",
+        desc = "Layout: omp --continue pane below nvim (! zooms omp)",
       },
     },
     sessions = {
@@ -149,9 +149,7 @@ return {
     },
 
     -- The global cwd follows the current buffer (autochdir, scope global):
-    -- its project root, else its own directory. The treemux sidebar follows
-    -- nvim's cwd (its watcher reads the pane's foreground process), so the
-    -- tree re-roots with it.
+    -- its project root, else its own directory.
     rooter = {
       detector = {
         -- omp's Ctrl+E drafts (temp files): the omp session's own cwd
@@ -265,7 +263,6 @@ return {
 
     mappings = {
       n = {
-        ["<C-e>"] = { function() require("config.treemux").focus() end, desc = "Focus treemux file tree" },
         ["<C-q>"] = { close_win, desc = "Close window (quit if last)" },
         ["<C-!>"] = { "<Cmd>suspend<CR>", desc = "Suspend nvim (return with 'fg')" },
         ["ZZ"] = { "<Cmd>wqa<CR>", desc = "Save all buffers and quit Neovim" },
@@ -298,8 +295,8 @@ return {
           desc = "Load current dirsession",
         },
         ["<leader><leader>"] = {
-          function() require("fff").live_grep { grep = { modes = { "fuzzy", "plain" } } } end,
-          desc = "Live fffuzzy grep",
+          function() require("fff").find_files() end,
+          desc = "Find files (fff)",
         },
         -- needs a terminal that reports <S-Space> distinctly (kitty keyboard protocol)
         ["<S-Space><S-Space>"] = {
