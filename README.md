@@ -61,11 +61,11 @@ scripts/               mermaid-validator.mjs (node process used by config/mermai
 
 **Format on save** (`plugins/conform.lua`, `config/lsp_code_actions.lua`): on save, `source.organizeImports` and `source.fixAll` code actions run first, then conform formats. JavaScript buffers get the code actions but are not formatted. `<Leader>uf` turns the whole pipeline on or off.
 
-**Working directory** (`rooter` in `plugins/astrocore.lua`): nvim's global cwd follows the current buffer. It moves to the buffer's project root (its language server's root, else the nearest `.git`, else a `package.json` / `lua` / `Cargo.toml` / `Pipfile` / `docs.json` marker), or to the buffer's own directory outside any project. The treemux sidebar follows that cwd: its watcher reads the pane's foreground process, so the tree re-roots with nvim and goes back to the shell's cwd once nvim exits.
+**Working directory** (`rooter` in `plugins/astrocore.lua`): nvim's global cwd follows the current buffer. It moves to the buffer's project root (its language server's root, else the nearest `.git`, else a `package.json` / `lua` / `Cargo.toml` / `Pipfile` / `docs.json` marker), or to the buffer's own directory outside any project.
 
-**Sessions** (`config/session.lua`): sessions are keyed by `<worktree root>@<branch>`, so each worktree and branch keeps its own layout. On `VimEnter`, the saved session is restored. With no saved session, the repository root's `README.md` opens (the cwd's outside a repository), and without one the snacks dashboard shows. None of this happens when nvim is started with file arguments, or by the treemux sidebar to run a forwarded key (`$TREEMUX_EDITOR`). Sessions save on exit.
+**Sessions** (`config/session.lua`): sessions are keyed by `<worktree root>@<branch>`, so each worktree and branch keeps its own layout. On `VimEnter`, the saved session is restored. With no saved session, the repository root's `README.md` opens (the cwd's outside a repository), and without one the snacks dashboard shows. None of this happens when nvim is started with file arguments. Sessions save on exit.
 
-**Search**: `fff.nvim` handles files and grep (frecency, respects `.gitignore` and `.ignore`). snacks.picker handles everything else. `config/ignore_patterns.lua` holds the shared ignore list used by the snacks pickers and the treemux sidebar's Neo-tree. Grep (`plugins/fff.lua`) is tuned to find which file holds some content. It shows at most 5 matches per file, so a page spans many files, and matching definitions come first. `<S-Tab>` cycles plain → fuzzy → regex → definitions only. A filename in the query (`init.lua setup`, `src/main.rs foo`) limits the search to that file. `<C-q>` sends the results to quickfix.
+**Search**: `fff.nvim` handles files and grep (frecency, respects `.gitignore` and `.ignore`). snacks.picker handles everything else. `config/ignore_patterns.lua` holds the shared ignore list used by the snacks pickers and the mini.files tree. Grep (`plugins/fff.lua`) is tuned to find which file holds some content. It shows at most 5 matches per file, so a page spans many files, and matching definitions come first. `<S-Tab>` cycles plain → fuzzy → regex → definitions only. A filename in the query (`init.lua setup`, `src/main.rs foo`) limits the search to that file. `<C-q>` sends the results to quickfix.
 
 **Pane navigation** (`config/pane_nav.lua`): `<C-h/j/k/l>` moves between Neovim splits first. At the outermost split, the move goes to herdr, tmux, or kitty, whichever is the nearest ancestor process. Under tmux the move goes through smart-splits.nvim, loaded at startup, which flags the pane `@pane-is-vim` for `tmux.conf`. There, `<C-Up/Down/Left/Right>` and `<M-h/j/k/l>` are smart-splits resize and cross into tmux panes at the edge. Elsewhere smart-splits stays unloaded and resize is plain `:resize` on `<C-Up/Down/Left/Right>`.
 
@@ -84,7 +84,7 @@ scripts/               mermaid-validator.mjs (node process used by config/mermai
 
 Keys come from `INCEPTION_API_KEY`, `OPENCODE_GO_API_KEY` and `OPENROUTER_API_KEY` in the environment (fish `conf.d/secrets.fish`). A provider whose key is unset is skipped. The order is re-probed at startup and on `InsertEnter`/`FocusGained` at most once a minute, so going offline switches to Ollama by the next insert. A switch is announced in a notification. Ghost text never auto-triggers in Python, outside file buffers, or inside the LeetCode work directory. `<C-a><C-s>` turns both features off and on.
 
-**AI**: `<C-a><C-a>` opens Oh My Pi (`config/omp_term.lua`). Under tmux it is a pane below nvim's, 33% of its height, and the bind reuses an omp pane before splitting a new one. It focuses one already in nvim's window, or moves one from another window of the session below nvim, preferring one in nvim's cwd. Detection walks the process tree, so wrapped omp panes shown as `python3` count. Nvim never kills it. A new omp runs as `omp --continue`: it resumes the latest omp session of nvim's cwd, or starts a fresh one if the directory has none. A new or joined pane takes 33% of nvim's height and is marked `@pane-fixed` in the same tmux command, so tmux's even-out hooks leave the split alone; the treemux sidebar (15% of the window) sits beside the nvim/omp column. In visual mode the bind also pastes `@path:first-last ` for the selected lines into omp's input (bracketed, so nothing is submitted) and focuses the pane, ready for the question; a fresh pane gets it once omp's TUI is up. The path is relative to omp's cwd when possible. A modified or unnamed buffer is snapshotted to a temp file first, so omp never reads stale disk content. Elsewhere `<C-a><C-a>` toggles a snacks terminal at the bottom, 33% of the editor tall, also running `omp --continue`; the visual send needs tmux.
+**AI**: `<C-a><C-a>` opens Oh My Pi (`config/omp_term.lua`). Under tmux it is a pane below nvim's, 33% of its height, and the bind reuses an omp pane before splitting a new one. It focuses one already in nvim's window, or moves one from another window of the session below nvim, preferring one in nvim's cwd. Detection walks the process tree, so wrapped omp panes shown as `python3` count. Nvim never kills it. A new omp runs as `omp --continue`: it resumes the latest omp session of nvim's cwd, or starts a fresh one if the directory has none. A new or joined pane takes 33% of nvim's height and is marked `@pane-fixed` in the same tmux command, so tmux's even-out hooks leave the split alone. In visual mode the bind also pastes `@path:first-last ` for the selected lines into omp's input (bracketed, so nothing is submitted) and focuses the pane, ready for the question; a fresh pane gets it once omp's TUI is up. The path is relative to omp's cwd when possible. A modified or unnamed buffer is snapshotted to a temp file first, so omp never reads stale disk content. Elsewhere `<C-a><C-a>` toggles a snacks terminal at the bottom, 33% of the editor tall, also running `omp --continue`; the visual send needs tmux.
 
 **Live context** ([omp.nvim](https://github.com/rauls-kjarners/omp.nvim), `plugins/omp.lua`): every omp running in nvim's cwd follows the active file. Nvim sends `path:line`, or `path:first-last` for a visual selection, on buffer switches and cursor moves. It goes over the unix socket each omp opens in `$XDG_RUNTIME_DIR/omp-nvim-sockets`, matched by cwd. omp shows it above its input and attaches it to each prompt as a hidden note, so "this function" needs no path. It needs the omp half, installed with `omp plugin install omp.nvim`; an omp started before the install picks it up only after a restart.
 
@@ -99,7 +99,7 @@ A running nvim opens the draft as a new buffer in a tab of its own, and its tmux
 
 **Prompt optimizer** (`config/omp_optimize.lua`): on a draft (`omp-editor-*.md`), `<C-a><C-o>` rewrites the prompt with omp's `prompt-optimizer` subagent (`~/.omp/agent/agents/prompt-optimizer.md`). The run is a headless `omp -p` in the draft's omp session cwd, so the subagent sees that project's skills, agents and MCP config. It takes about 20–30 s and nvim stays usable meanwhile. The result replaces the buffer as one undo step (`u` restores the original), and the subagent's report shows as a notification; `:wq` then hands the result to omp. If you edit the buffer during the run, the result opens in a split instead. `:OmpOptimize [notes]` does the same on any buffer, with optional notes for the subagent, and `:OmpOptimizeCancel` stops a run. The relay session runs on the `smol` model role, the subagent on `@slow`. Each run is capped at $5 and 5 minutes.
 
-**omp-continue**: the fish function `omp-continue` (chezmoi: `dot_config/fish/functions/omp-continue.fish`) runs `nvim +OmpContinue`. It is the pick-up-where-you-left-off layout. nvim restores this worktree/branch session as on any start. `:OmpContinue` (`config/omp_term.lua`) then opens omp below nvim exactly as `<C-a><C-a>` does (reusing a running omp pane, else resuming the directory's latest session). It also opens the treemux file tree at the window's right edge (`config/treemux.lua`). Focus ends in omp: treemux's toggle runs in the background and selects nvim when it finishes, so `config.treemux.open` appends the select of the omp pane to that same command. Outside tmux, the function starts a new tmux session for the layout.
+**omp-continue**: the fish function `omp-continue` (chezmoi: `dot_config/fish/functions/omp-continue.fish`) runs `nvim +OmpContinue`. It is the pick-up-where-you-left-off layout. nvim restores this worktree/branch session as on any start. `:OmpContinue` (`config/omp_term.lua`) then opens omp below nvim exactly as `<C-a><C-a>` does (reusing a running omp pane, else resuming the directory's latest session), and focus ends in omp. Outside tmux, the function starts a new tmux session for the layout.
 
 **Terminal tools** (`config/tui.lua`): `<C-g><C-g>` and `<C-d><C-d>` open lazygit and lazydocker in a tmux window (tab) of their own, right after nvim's, in nvim's cwd; there is no terminal plugin in nvim for them. Pressing the key again selects the running window (tagged with the window option `@nvim-tui`) instead of starting another. Quitting the tool closes its window, tmux goes back to nvim's, and the focus event re-reads buffers it changed. Both need tmux; elsewhere they only warn. Normal-mode `<CR>` (`<C-m>` is the same key to Neovim) opens pj's project tasks palette, tmux's `prefix t`, for nvim's cwd. It stays plain `<CR>` in special buffers (quickfix, command-line window), with a count, and outside tmux.
 
@@ -113,7 +113,7 @@ Core or community plugins turned off in `plugins/user.lua` because something els
 | --- | --- |
 | `none-ls.nvim`, `mason-null-ls.nvim` | conform (`mason-null-ls` would auto-register every Mason tool as a second formatter/linter client) |
 | `toggleterm.nvim` | kitty / snacks terminals |
-| `neo-tree.nvim`, `nvim-lsp-file-operations` | the [treemux](https://github.com/kiyoon/treemux) Neo-tree sidebar, a tmux pane right of nvim (`prefix Tab` / `prefix BSpace`, Ghostty `ctrl+shift+e`), set up in `~/.config/tmux/treemux_init.lua`. `Enter` there opens the file in this nvim (nvim-tree-remote.nvim); `-` sends its path to the shell (tmux-send.nvim); `ctrl+m` toggles a view of only the repository's changed files (git_status source); the tree's cursor follows this nvim's current file (`config/treemux.lua` pushes it on `BufEnter`/`FocusGained`, a file outside the tree root is revealed once the tree has re-rooted on nvim's new cwd); the editor's own keymap is forwarded from the tree to this nvim |
+| `neo-tree.nvim`, `nvim-lsp-file-operations` | mini.files (`<C-e>`, see [File tree](#file-tree-c-e)); it sends LSP file operations for its renames itself (`nvim-lsp-file-operations` only bridges a tree's renames to LSP) |
 | `lsp_signature.nvim` (not imported) | astrolsp's built-in signature help (`features.signature_help = true`) |
 | `refactoring.nvim`, `dev-tools.nvim` (not imported) | LSP code actions (`<C-a>a`) |
 | `tv.nvim` (removed) | fff + snacks pickers |
@@ -128,7 +128,7 @@ Leader is `<Space>`; localleader is `,`. Prefixes: `<C-f>` find, `<C-g>` git/Git
 
 | Key | Action |
 | --- | --- |
-| `<Leader><Leader>` | Live grep with fff, fuzzy first (cycle to plain in the picker) |
+| `<Leader><Leader>` | Find files with fff (cwd) |
 | `<Leader>e` | Git files |
 | `<C-f>f` / `<C-f>.` | Find files in cwd / in the buffer's directory |
 | `<C-f>w` / `<C-f>z` / `<C-f><C-w>` | Live grep / fuzzy grep / grep word or selection |
@@ -144,7 +144,7 @@ Leader is `<Space>`; localleader is `,`. Prefixes: `<C-f>` find, `<C-g>` git/Git
 | `<C-i><C-i>` | Template picker (`<C-i>` is a prefix, so it also takes over `<Tab>` in normal mode) |
 | `<C-i>t` | Markdown/MDX: edit the table under the cursor, or pick one / create one |
 | `<C-r>` | Find & replace (grug-far, in a full-width split along the bottom; linewise visual selection limits the range) |
-| `<C-e>` | Focus the treemux file tree sidebar (tmux pane); opens one when the window has none (`config/treemux.lua`) |
+| `<C-e>` | File tree (mini.files) at the current file; again to close |
 
 File pickers open the selection with `:tab drop` on `<CR>` and in a horizontal split on `<S-CR>` (`<C-v>` still splits vertically): nvim's pane is too narrow for side-by-side windows.
 
@@ -214,6 +214,23 @@ LSP binds are created only when the attached server supports the method (`plugin
 ### Table editor (`<C-i>t`)
 
 mdtt's keys (`hjkl`, `i` / `I`, `o` / `vo`, `dd` / `vd`, `yy` / `vy` / `y.`, `p`, `x`, `?`, `q`); the full table is in the [mdtt.nvim README](https://github.com/prdlk/mdtt.nvim#keys).
+
+### File tree (`<C-e>`)
+
+mini.files (`config/mini_files.lua`) in floating columns from the cwd down to the current file; `nvim <dir>` and `:e <dir>` open it too. It hides what the old Neo-tree sidebar hid: `config/ignore_patterns.lua`'s never-show lists always, its `patterns`, the repository's `.rgignore` and git-ignored paths until `.` / `<BS>`. mini.files' own keys stay (`h` / `H` / `L`, `m` / `'` bookmarks, `@` cwd, `g?`); delete, rename, copy and move are buffer edits (`dd`, `cw`, `yy` / `p`, `dd` / `p`) applied with `=` after a confirmation. The Neo-tree keys on top:
+
+| Key | Action |
+| --- | --- |
+| `l` / `<CR>` | Enter the directory, or open the file; opening a file always closes the tree (visual `l` too) |
+| `S` / `<S-CR>`, `s`, `t` | Open in a split, a vertical split, a tab (`:tab drop`), and close |
+| `a` / `A` | Prompt for a new file (`dir/` = directory, `a/b.lua` nests) / directory in the directory under the cursor, create it, close the tree; a new file opens |
+| `.` / `<BS>` | Show / hide ignored entries |
+| `f` / `<C-x>` | Filter file names / clear the filter |
+| `R` / `P` | Re-read the disk / toggle preview |
+| `O` / `Y` | Open with the system / copy the path, name or URI |
+| `N` / `<Leader>p` | yazi in a kitty window / show the image (kitten icat) |
+| `<C-a><C-a>` | Mention the entry (visual: the selected entries) in omp |
+| `q` / `Q` / `<C-q>` / `<C-e>`, `?` | Close, help |
 
 ### UI toggles
 
