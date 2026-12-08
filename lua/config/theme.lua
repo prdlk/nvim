@@ -6,8 +6,7 @@
 -- 'background' as Neovim detects it from the terminal. Afterwards every change
 -- of 'background' swaps the colorscheme: Omarchy's theme-set hook pushes
 -- `set background=light|dark` into each running nvim, so a theme switch
--- recolours open editors too. Shared with the treemux sidebar
--- (~/.config/tmux/treemux_init.lua), which has this lua/ dir on package.path.
+-- recolours open editors too.
 
 local M = {}
 

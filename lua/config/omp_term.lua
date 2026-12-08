@@ -21,11 +21,9 @@
 --- the paste once its TUI is up, which tmux's bracket_paste_flag reports.
 ---
 --- :OmpContinue (~/.local/bin/omp-continue runs `nvim +OmpContinue!`) lays
---- out the window: the same omp pane plus the treemux file tree at the
---- window's right edge (config.treemux.open), and ends with focus in omp:
---- nvim above omp (67/33) in one column, the tree beside both. With the bang
---- the omp pane is then zoomed, the last step. Neovim's VimEnter restores its
---- own buffers (config.session) behind it.
+--- out the window: nvim above the same omp pane (67/33), focus in omp. With
+--- the bang the omp pane is then zoomed, the last step. Neovim's VimEnter
+--- restores its own buffers (config.session) behind it.
 ---
 --- Elsewhere it is a snacks terminal at the bottom, 33% of the editor, toggled; the visual send
 --- needs tmux. `Snacks.terminal.toggle` keys terminals by cmd + window-local
@@ -123,14 +121,10 @@ end
 --- Focus the omp pane below Neovim, reusing one or splitting off
 --- `omp --continue`. A new or joined pane takes 33% of Neovim's height and
 --- is marked @pane-fixed in the same tmux command, so tmux.conf's even-out
---- hooks (which run after it) leave the split as it is. The treemux
---- sidebar's full-height split sits beside the nvim/omp column.
---- `anchor` is the pane to put omp below: Neovim's own by default; the
---- treemux sidebar passes its editor or shell pane (send_paths).
---- @param anchor? string
+--- hooks (which run after it) leave the split as it is.
 --- @return string|nil pane id
-local function tmux_open(anchor)
-  local self = anchor or vim.env.TMUX_PANE
+local function tmux_open()
+  local self = vim.env.TMUX_PANE
   local pane, here = find_omp(self)
   if here then return tmux { "select-pane", "-t", pane } and pane end
   if pane then
@@ -195,26 +189,6 @@ function M.send_selection()
   paste(pane, reference(first, last, cwd))
 end
 
---- `@path` mentions of `paths` into omp's input, focusing its pane (opened
---- right of `anchor` when it is not running). omp inlines a file and lists a
---- directory. Each path is relative to the omp pane's cwd when under it,
---- else absolute; quoted when it has a space or an `@`. The treemux
---- sidebar's <C-a><C-a> (~/.config/tmux/treemux_init.lua) sends its nodes.
---- @param paths string[] absolute
---- @param anchor? string pane id
-function M.send_paths(paths, anchor)
-  if #paths == 0 then return end
-  if not vim.env.TMUX then return warn "Sending files to omp needs tmux" end
-  local pane = tmux_open(anchor)
-  if not pane then return end
-  local cwd = tmux { "display-message", "-p", "-t", pane, "#{pane_current_path}" } or vim.fn.getcwd()
-  local mentions = vim.tbl_map(function(path)
-    path = vim.fs.relpath(cwd, path) or path
-    return path:find "[%s@\"]" and ("@'%s'"):format(path) or "@" .. path
-  end, paths)
-  paste(pane, table.concat(mentions, " ") .. " ")
-end
-
 function M.toggle()
   if require("config.pane_nav").env() == "tmux" then return tmux_open() end
   if term and term:buf_valid() then
@@ -231,12 +205,13 @@ function M.toggle()
   })
 end
 
---- The :OmpContinue layout: omp below Neovim and the treemux tree at the
---- window's right edge; focus ends in omp, zoomed with `zoom`.
+--- The :OmpContinue layout: omp below Neovim; focus ends in omp, zoomed
+--- with `zoom`.
 --- @param zoom? boolean
 function M.continue(zoom)
   if require("config.pane_nav").env() ~= "tmux" then return warn "The omp-continue layout needs tmux" end
-  require("config.treemux").open(tmux_open(), zoom)
+  local pane = tmux_open()
+  if pane and zoom then tmux { "resize-pane", "-Z", "-t", pane } end
 end
 
 return M

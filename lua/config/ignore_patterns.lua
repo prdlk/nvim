@@ -1,8 +1,7 @@
 --- Shared ignore patterns for file explorers and pickers
 --- This module provides a centralized list of patterns to ignore across
---- snacks.picker and other file browsing tools. (`patterns` and the
---- `never_show` lists are also handed to Neo-tree's `filtered_items` in the
---- treemux sidebar, see ~/.config/tmux/treemux_init.lua.)
+--- snacks.picker and other file browsing tools (mini.files' filter, see
+--- config.mini_files, matches basenames through `name_matcher`).
 ---
 --- Everything here is fast-event-context safe (pure Lua + libuv only):
 --- snacks picker transforms run inside async/uv callbacks where vimL
@@ -222,6 +221,30 @@ local function compile_globs(globs)
     out[#out + 1] = glob_to_lua(g)
   end
   return out
+end
+
+--- A predicate for basenames matching any of `globs`: plain names cost one
+--- hash lookup, only real globs are tried as patterns. A trailing `/`
+--- (directory-only in ignore files) is dropped.
+--- @param globs string[]
+--- @return fun(name: string): boolean
+function M.name_matcher(globs)
+  local names, patterns = {}, {}
+  for _, glob in ipairs(globs) do
+    glob = glob:gsub("/$", "")
+    if glob:find "[%*%?]" then
+      patterns[#patterns + 1] = glob_to_lua(glob)
+    else
+      names[glob] = true
+    end
+  end
+  return function(name)
+    if names[name] then return true end
+    for _, pat in ipairs(patterns) do
+      if name:find(pat) then return true end
+    end
+    return false
+  end
 end
 
 --- Find the git root for a directory by walking up (pure libuv, cached)

@@ -75,16 +75,13 @@ end
 --- VimEnter entry point: restore this worktree/branch session, else open the
 --- repository's README.md. With neither, nvim stays on its empty buffer and
 --- snacks' dashboard (UIEnter, after this) takes it; a restored session or
---- the README names that buffer, which keeps the dashboard away. (The file
---- tree is the treemux tmux sidebar, not part of nvim.)
+--- the README names that buffer, which keeps the dashboard away.
 ---
 --- Exception: when nvim was started with file arguments (`nvim foo.lua`, a
 --- directory, or `-`) the requested buffer is what the user asked for, so
---- neither the session nor the README may take the screen. Same for an nvim
---- the treemux sidebar started to run a forwarded key ($TREEMUX_EDITOR, see
---- ~/.config/tmux/treemux_init.lua): that key decides what it shows.
+--- neither the session nor the README may take the screen.
 function M.restore()
-  if vim.fn.argc(-1) > 0 or vim.env.TREEMUX_EDITOR then return end
+  if vim.fn.argc(-1) > 0 then return end
   if M.exists(M.name()) then
     M.load { silence_errors = true }
     return
